@@ -58,10 +58,10 @@ upstream_remote: 'https://github.com/neovide/neovide.git'
 | src/bridge/ui_commands.rs | modified-upstream | CUSTOM-20261024-002、CUSTOM-20261025-001 | CUSTOM-20261024-002→20261025-001 | Windows 复用 file-drop 排队/就绪机制；新增 MenuCommand 执行 `:emenu` | merge-manual | active |
 | src/bridge/handler.rs | modified-upstream | CUSTOM-20261025-001、CUSTOM-20261029-003 | CUSTOM-20261025-001→20261029-003 | 接收 `neovide.set_menu` 通知，解析菜单树并下发 SetMenu 窗口命令；接收 `neovide.about` 通知并转发 ShowAbout | merge-manual | active |
 | src/window/mod.rs | modified-upstream | CUSTOM-20261024-002、CUSTOM-20261025-001、CUSTOM-20261029-001、CUSTOM-20261029-003 | CUSTOM-20261024-002→20261025-001→20261029-001→20261029-003 | Windows 启用 OpenFiles 事件；新增 menubar / tray / about 模块、WindowCommand::SetMenu、UserEvent::MenuCommand / TrayActivate / ShowAbout；菜单栏启用时跳过 NOREDIRECTIONBITMAP | merge-manual | active |
-| src/window/application.rs | modified-upstream | CUSTOM-20261024-002、CUSTOM-20261025-001、CUSTOM-20261029-001、CUSTOM-20261029-003、CUSTOM-20261029-005 | CUSTOM-20261024-002→20261025-001→20261029-001→20261029-003→20261029-005 | Windows 处理 OpenFiles 事件（激活窗口 + 转发文件）；注册 muda 全局菜单事件处理器；CloseRequested 隐藏到托盘、托盘图标生命周期与托盘退出；ShowAbout 弹出原生关于对话框；单例唤醒恢复最近隐藏窗口 | merge-manual | active |
+| src/window/application.rs | modified-upstream | CUSTOM-20261024-002、CUSTOM-20261025-001、CUSTOM-20261029-001、CUSTOM-20261029-003、CUSTOM-20261029-005 | CUSTOM-20261024-002→20261025-001→20261029-001→20261029-003→20261029-005 | Windows 处理 OpenFiles 事件（激活窗口 + 转发文件）；注册 muda 全局菜单事件处理器；`g:neovide_tray` 开启时托盘图标常驻（窗口可见也显示），关闭设置时先恢复隐藏窗口再移除图标；CloseRequested 隐藏到托盘与托盘退出；ShowAbout 弹出原生关于对话框；单例唤醒恢复最近隐藏窗口 | merge-manual | active |
 | src/window/window_wrapper.rs | modified-upstream | CUSTOM-20261024-002、CUSTOM-20261025-001、CUSTOM-20261029-001 | CUSTOM-20261024-002→20261025-001→20261029-001 | Windows 新增 activate_and_focus_window（恢复最小化 + 抢前台）；菜单栏挂载/重建/显隐/主题与点击转发；托盘隐藏状态、恢复/全部恢复、隐藏窗口跳过渲染调度 | merge-manual | active |
-| src/window/menubar.rs | new-file | CUSTOM-20261025-001 | CUSTOM-20261025-001 | Windows 原生菜单栏（muda 菜单树、Alt 键过滤子类、主题） | keep-ours | active |
-| src/window/tray.rs | new-file | CUSTOM-20261029-001 | CUSTOM-20261029-001 | Windows 系统托盘（tray-icon：图标、右键菜单、左键恢复事件；与菜单栏共用 muda 事件） | keep-ours | active |
+| src/window/menubar.rs | new-file | CUSTOM-20261025-001 | CUSTOM-20261025-001 | Windows 原生菜单栏（muda 菜单树、主题）；Alt 过滤子类只拦截 SC_KEYMENU，WM_SYSCHAR 放行给 winit 以保证 Alt+组合键到达 nvim | keep-ours | active |
+| src/window/tray.rs | new-file | CUSTOM-20261029-001 | CUSTOM-20261029-001 | Windows 系统托盘（tray-icon：图标在 `g:neovide_tray` 开启时常驻，右键菜单、左键恢复/聚焦事件；与菜单栏共用 muda 事件） | keep-ours | active |
 | src/window/about.rs | new-file | CUSTOM-20261029-003 | CUSTOM-20261029-003 | Windows 原生「关于 Neovide」对话框（Win32 MessageBoxW，内容由 nvim 侧组装） | keep-ours | active |
 | src/window/settings.rs | modified-upstream | CUSTOM-20261025-001、CUSTOM-20261029-001 | CUSTOM-20261025-001→20261029-001 | 新增 g:neovide_menubar（Windows，默认 false）、g:neovide_tray（Windows，默认 false） | merge-manual | active |
 | src/renderer/mod.rs | modified-upstream | CUSTOM-20261025-001 | CUSTOM-20261025-001 | Windows 启用菜单栏时强制走 OpenGL（D3D 的 NOREDIRECTIONBITMAP 让原生菜单栏不可见） | merge-manual | active |
@@ -76,6 +76,22 @@ upstream_remote: 'https://github.com/neovide/neovide.git'
 ## 变更日志（按次）
 
 > 时间倒序 append-only。格式见 `neovide-record-change` skill。历史条目永不删改。
+
+### 2026-12-10 - CUSTOM-20261029-001（增强）
+
+- **功能**：`g:neovide_tray` 开启时托盘图标常驻显示（窗口打开时也出现在托盘），不再只在窗口隐藏后创建
+- **改动文件**：`src/window/application.rs`、`src/window/window_wrapper.rs`、`src/window/tray.rs`
+- **详细说明**：`sync_tray_visibility`（无隐藏窗口即销毁图标）替换为 `sync_tray_icon`：首个 route 出现且开关开启时创建图标，窗口可见时保留；开关关闭时先恢复所有隐藏窗口并标记重绘，再移除图标，避免窗口失去恢复入口。新增 `tray_create_attempted` 防止启动阶段创建失败后每帧重试（窗口关闭时仍会重试），`tray_shutdown` 防止 `exiting()` 里的 schedule 再次重建图标；托盘「退出」不再提前删除图标，用户取消 nvim 退出确认时托盘仍可用。移除不再使用的 `has_hidden_window`。托盘「显示窗口」在无隐藏窗口时聚焦当前窗口；左键 `TrayActivate` 对可见窗口执行取消最小化 + 聚焦。`tray.rs` 增加创建/移除 INFO 日志，便于验证生命周期。
+- **验证方式**：`cargo fmt --check`/`check`/`test`（171 passed）、`cargo build --release`；GUI `--log` 实测：窗口可见时日志出现 `Tray icon created`；RPC 切换 `g:neovide_tray=false/true` 分别出现 removed/created；`WM_CLOSE` 后 `IsWindowVisible=false` 且进程存活；隐藏状态下关闭开关后窗口恢复可见（`IsWindowVisible=true`）并输出 `Tray icon removed`。
+- **基于上游版本**：0.16.2
+
+### 2026-12-10 - CUSTOM-20261025-001（修复）
+
+- **功能**：修复启用原生菜单栏后 Alt+字母（如 Alt+O）无法到达 nvim 的问题
+- **改动文件**：`src/window/menubar.rs`
+- **详细说明**：`alt_filter_proc` 原先拦截 `WM_SYSCHAR` 以阻止菜单 mnemonic，但 winit 的 Windows 键盘处理依赖紧跟在 `WM_SYSKEYDOWN` 之后的 `WM_SYSCHAR` 来最终完成 `KeyboardInput` 事件并生成文本；拦截后 Alt+组合键在 winit 内被挂起，nvim 收不到 `<M-x>`。现改为只拦截 `SC_KEYMENU`，`WM_SYSCHAR` 放行给 winit（winit 处理后会返回 0，`DefWindowProc` 不会执行菜单 mnemonic）。
+- **验证方式**：`cargo fmt --check`/`check`/`test`（171 passed）、`cargo build --release`；新构建 GUI 实测：启用 `g:neovide_menubar` 时 Alt+O 在 AKI 工程 `Private/EditorOperations.cpp` ↔ `Public/EditorOperations.h` 往返切换成功；临时 UE 布局（`Private/Sub/Foo.cpp` ↔ `Public/Sub/Foo.h`）用用户级映射切换成功；`vim.on_key` 记录到 `<M-o>`。
+- **基于上游版本**：0.16.2
 
 ### 2026-10-29 - CUSTOM-20261029-005
 

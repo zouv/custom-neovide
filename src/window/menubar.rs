@@ -18,9 +18,8 @@ use winit::{
 use windows::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, WPARAM},
     UI::{
-        Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL},
         Shell::{DefSubclassProc, SetWindowSubclass},
-        WindowsAndMessaging::{SC_KEYMENU, WM_SYSCHAR, WM_SYSCOMMAND},
+        WindowsAndMessaging::{SC_KEYMENU, WM_SYSCOMMAND},
     },
 };
 
@@ -279,12 +278,12 @@ extern "system" fn alt_filter_proc(
     match msg {
         // 单按 Alt / F10 会发 SC_KEYMENU，转交给系统会进入菜单模式并吞掉按键。
         WM_SYSCOMMAND if (wparam.0 as u32 & 0xFFF0) == SC_KEYMENU => LRESULT(0),
-        // Alt+字母 的 mnemonic 处理也在这里拦掉；AltGr（Ctrl+Alt）要放行，
-        // 否则某些键盘布局的字符输入会失效。
-        WM_SYSCHAR if (unsafe { GetKeyState(VK_CONTROL.0 as i32) } as u16 & 0x8000) == 0 => {
-            LRESULT(0)
-        }
-        // SAFETY: 其他消息继续交给后续子类与 winit 的窗口过程。
+        // 其余消息继续交给后续子类与 winit 的窗口过程。
+        //
+        // 注意：不要拦截 WM_SYSCHAR。winit 依赖紧随 WM_SYSKEYDOWN 的 WM_SYSCHAR 才能
+        // 完成 Alt+字母 的 KeyboardInput 并生成文本；拦掉它会让 Alt+组合键在到达
+        // winit 之前被整体丢弃（nvim 收不到 <M-x>）。winit 自己会消费 WM_SYSCHAR
+        // 并返回 0，因此 DefWindowProc 不会执行菜单 mnemonic。
         _ => unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) },
     }
 }

@@ -1,7 +1,8 @@
 // [CUSTOM-BEGIN] CUSTOM-20261029-001 - 关闭窗口后驻留系统托盘
 //! Windows 系统托盘。
 //!
-//! 只在窗口被隐藏到托盘后创建；窗口恢复时随 [`Tray`] 析构自动移除图标。
+//! `g:neovide_tray` 开启后图标常驻：窗口可见时也显示（菜单可聚焦/退出），
+//! 窗口隐藏到托盘后作为唯一恢复入口；设置关闭或应用退出时随 [`Tray`] 析构移除图标。
 //! 托盘左键通过 [`UserEvent::TrayActivate`] 唤醒 winit 事件循环，右键菜单项
 //! 复用 `menubar` 安装的全局 muda 菜单事件回调（id 以 `neovide-tray-` 开头）。
 
@@ -12,7 +13,7 @@ use std::{
 };
 
 use image::load_from_memory;
-use log::warn;
+use log::{info, warn};
 use tray_icon::{
     Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
     menu::{Menu, MenuItem, PredefinedMenuItem, accelerator::Accelerator},
@@ -48,6 +49,12 @@ impl TrayMenuAction {
 /// 持有托盘图标。drop 时 tray-icon 会调用 `Shell_NotifyIcon(NIM_DELETE)`。
 pub struct Tray {
     _icon: TrayIcon,
+}
+
+impl Drop for Tray {
+    fn drop(&mut self) {
+        info!("Tray icon removed");
+    }
 }
 
 impl Tray {
@@ -99,6 +106,7 @@ impl Tray {
             }
         };
 
+        info!("Tray icon created");
         Some(Self { _icon: tray })
     }
 }

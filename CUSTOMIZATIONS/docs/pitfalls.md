@@ -3,6 +3,13 @@
 > 排查问题前先扫标题；解决新坑后回写一条（现象 → 根因 → 解法 → 教训）。
 > 每条一个 `### 标题`，按时间倒序追加，永不删改历史。
 
+### 启用原生菜单栏后 Alt+组合键被吞
+
+- **现象**：`g:neovide_menubar = true` 时在 Neovide 里按 Alt+O（或任意 Alt+字母）没有任何反应，nvim 的 `vim.on_key` 也记录不到按键；用 `--clean`（菜单栏关闭）启动同一按键正常。
+- **根因**：自定义菜单栏的 `alt_filter_proc` 为了拦掉菜单 mnemonic，直接 `LRESULT(0)` 吞掉了 `WM_SYSCHAR`。winit 的 Windows 键盘实现会在 `WM_SYSKEYDOWN` 时暂存 `PartialKeyEventInfo`，等待紧随其后的 `WM_SYSCHAR` 才 `finalize()` 并发出 `KeyboardInput`；`WM_SYSCHAR` 永远到不了 winit，整个 Alt+字母事件就不会产生。
+- **解法**：只拦截 `WM_SYSCOMMAND` 的 `SC_KEYMENU`（单按 Alt/F10 激活菜单），`WM_SYSCHAR` 交给 `DefSubclassProc` 继续传给 winit。winit 处理 `WM_SYSCHAR` 后返回 0，`DefWindowProc` 不会执行菜单 mnemonic，因此放行不会让菜单被 Alt+字母触发。
+- **教训**：子类化窗口过程时，拦截系统消息前要确认下游框架（winit）是否依赖该消息完成状态机；`WM_SYSCHAR` 不只是 mnemonic 入口，也是 winit 完成 Alt 组合键事件的一部分。
+
 ### 插入模式下 Shift+Home 可能把换行符选进去
 
 - **现象**：编辑一行时执行 `End → Shift+Home → Backspace`，当前行连同换行符被删除，后一行并上来；从普通模式做同样操作却只清空当前行。

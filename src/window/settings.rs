@@ -51,7 +51,7 @@ pub struct WindowSettings {
     #[cfg(target_os = "windows")]
     pub menubar: bool,
     // [CUSTOM-END] CUSTOM-20261025-001
-    // [CUSTOM-BEGIN] CUSTOM-20261029-001 - 关闭窗口后驻留系统托盘
+    // [CUSTOM-BEGIN] CUSTOM-20261029-001 - 系统托盘常驻 / 关闭窗口后隐藏到托盘
     #[cfg(target_os = "windows")]
     pub tray: bool,
     // [CUSTOM-END] CUSTOM-20261029-001

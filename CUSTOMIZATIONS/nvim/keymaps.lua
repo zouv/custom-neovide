@@ -5,6 +5,11 @@
 vim.keymap.set({ "n", "i", "v" }, "<C-Tab>", "<Cmd>bnext<CR>", { desc = "Next buffer" })
 vim.keymap.set({ "n", "i", "v" }, "<C-S-Tab>", "<Cmd>bprevious<CR>", { desc = "Previous buffer" })
 
+-- Alt+O：在 C/C++ 源文件与头文件之间切换（适配 UE 的 Public/Private 布局）
+vim.keymap.set("n", "<M-o>", function()
+  require("config.switch_source_header").switch()
+end, { desc = "Switch source/header" })
+
 vim.keymap.set("n", "<C-a>", "ggVG", { desc = "Select all" })
 vim.keymap.set("i", "<C-a>", "<Esc>ggVG", { desc = "Select all" })
 vim.keymap.set({ "x", "s" }, "<C-a>", "<Esc>ggVG", { desc = "Select all" })

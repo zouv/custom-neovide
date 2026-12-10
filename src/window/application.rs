@@ -138,6 +138,12 @@ pub struct Application {
     // [CUSTOM-BEGIN] CUSTOM-20261029-001 - 关闭到系统托盘
     #[cfg(target_os = "windows")]
     tray: Option<super::tray::Tray>,
+    /// 应用进入退出流程后不再重建图标，避免 `exiting()` 里的 schedule 又创建一次。
+    #[cfg(target_os = "windows")]
+    tray_shutdown: bool,
+    /// 启动阶段是否已经尝试创建托盘；失败时避免每帧重复创建（关闭窗口时仍会重试）。
+    #[cfg(target_os = "windows")]
+    tray_create_attempted: bool,
     // [CUSTOM-END] CUSTOM-20261029-001
 }
 
@@ -182,9 +188,13 @@ impl Application {
 
             settings,
             clipboard: Some(clipboard),
-            // [CUSTOM-BEGIN] CUSTOM-20261029-001 - 托盘在首次隐藏窗口时惰性创建
+            // [CUSTOM-BEGIN] CUSTOM-20261029-001 - 托盘图标在第一个窗口出现后创建
             #[cfg(target_os = "windows")]
             tray: None,
+            #[cfg(target_os = "windows")]
+            tray_shutdown: false,
+            #[cfg(target_os = "windows")]
+            tray_create_attempted: false,
             // [CUSTOM-END] CUSTOM-20261029-001
         }
     }
@@ -423,9 +433,9 @@ impl Application {
     }
 
     fn schedule_next_event(&mut self, event_loop: &ActiveEventLoop) {
-        // [CUSTOM-BEGIN] CUSTOM-20261029-001 - 窗口恢复后自动移除托盘图标
+        // [CUSTOM-BEGIN] CUSTOM-20261029-001 - 托盘图标随 g:neovide_tray 常驻/移除
         #[cfg(target_os = "windows")]
-        self.sync_tray_visibility();
+        self.sync_tray_icon();
         // [CUSTOM-END] CUSTOM-20261029-001
         self.sync_render_states();
         #[cfg(feature = "profiling")]
@@ -472,8 +482,10 @@ impl Application {
         }
         if self.tray.is_none() {
             let icon_path = self.settings.get::<CmdLineSettings>().icon;
+            self.tray_create_attempted = true;
             self.tray = super::tray::Tray::create(self.proxy.clone(), icon_path.as_deref());
             if self.tray.is_none() {
+                // 托盘创建失败时不要隐藏窗口，否则用户将失去恢复入口。
                 log::warn!("Failed to create tray icon; closing the window normally instead");
                 return false;
             }
@@ -507,23 +519,51 @@ impl Application {
         }
 
         // 先恢复所有窗口，让 nvim 的未保存确认框可见，再走正常的 Quit 流程。
+        // 图标保留到应用退出（`exiting`）为止：若用户在确认框里取消，托盘仍可用。
         self.window_wrapper.show_all_windows_from_tray();
         let window_ids: Vec<WindowId> = self.window_wrapper.routes.keys().copied().collect();
         for window_id in &window_ids {
             self.mark_should_render_for_window(*window_id);
         }
-        self.tray = None;
 
         for window_id in window_ids {
             self.window_wrapper.handle_quit(window_id);
         }
     }
 
-    /// 托盘只在存在隐藏窗口时存在；窗口恢复或退出后立即移除图标。
+    /// `g:neovide_tray` 开启时托盘图标常驻：窗口可见时也显示，供恢复/退出入口使用。
+    /// 设置关闭时先恢复所有隐藏窗口，再移除图标，避免窗口失去恢复入口。
     #[cfg(target_os = "windows")]
-    fn sync_tray_visibility(&mut self) {
-        if self.tray.is_some() && !self.window_wrapper.has_hidden_window() {
+    fn sync_tray_icon(&mut self) {
+        if self.tray_shutdown {
+            return;
+        }
+
+        if self.settings.get::<WindowSettings>().tray {
+            if self.tray.is_none()
+                && !self.tray_create_attempted
+                && !self.window_wrapper.routes.is_empty()
+            {
+                let icon_path = self.settings.get::<CmdLineSettings>().icon;
+                self.tray_create_attempted = true;
+                self.tray = super::tray::Tray::create(self.proxy.clone(), icon_path.as_deref());
+            }
+        } else if self.tray.is_some() {
+            let hidden_window_ids: Vec<WindowId> = self
+                .window_wrapper
+                .routes
+                .keys()
+                .copied()
+                .filter(|window_id| self.window_wrapper.is_window_hidden_to_tray(*window_id))
+                .collect();
+            for window_id in hidden_window_ids {
+                self.window_wrapper.show_window_from_tray(window_id);
+                self.mark_should_render_for_window(window_id);
+            }
             self.tray = None;
+            self.tray_create_attempted = false;
+        } else {
+            self.tray_create_attempted = false;
         }
     }
 
@@ -1080,6 +1120,7 @@ impl ApplicationHandler<EventPayload> for Application {
         // [CUSTOM-BEGIN] CUSTOM-20261029-001 - 退出前移除托盘图标
         #[cfg(target_os = "windows")]
         {
+            self.tray_shutdown = true;
             self.tray = None;
         }
         // [CUSTOM-END] CUSTOM-20261029-001

@@ -16,11 +16,12 @@ require("config.neovide_welcome")
 | `bufferline.lua` | bufferline 插件 spec：保留 BufferLine 命令但隐藏单行外观，仅在 Neovide 启用自定义多行文件栏 |
 | `neovide_welcome.lua` | 关闭最后一个文件缓冲区或在最后一个窗口 `:q` 时保留窗口并显示 snacks dashboard |
 | `keymaps.lua` | 本机 `lua/config/keymaps.lua` 的同步副本；包含缓冲区切换/关闭、系统剪贴板和接近普通编辑器的选区删除行为 |
+| `switch_source_header.lua` | Alt+O 在 C/C++ 源文件与头文件之间切换：同目录 → `Private`/`Public` 路径镜像 → 模块内同名搜索 |
 
 依赖：
 
 - 菜单栏需要 `g:neovide_menubar = true`（默认关闭，本机写在 `lua/config/options.lua`）
-- 关闭到系统托盘需要 `g:neovide_tray = true`（默认关闭，本机写在 `lua/config/options.lua`）；只影响窗口 X / Alt+F4，nvim 内 `:qa` 仍正常退出
+- 系统托盘需要 `g:neovide_tray = true`（默认关闭，本机写在 `lua/config/options.lua`）；开启后托盘图标常驻（窗口打开时也显示），窗口 X / Alt+F4 隐藏到托盘，托盘左键或「显示窗口」恢复/聚焦，nvim 内 `:qa` 仍正常退出
 - 「帮助.关于」的文本在 `neovide_menu.lua::M.about_text()` 组装，点击后经 `rpcnotify("neovide.about", text)` 由 Rust 侧弹出原生对话框
 - 欢迎界面依赖 `snacks.nvim` 的 dashboard；缺失时只保留空窗口并输出 WARN
 - 菜单里的快捷键提示要求对应键位真实存在（`<Space>ff`、`<Space>/` 等来自 LazyVim）
@@ -37,3 +38,4 @@ require("config.neovide_welcome")
 - `neovide_welcome.lua` 判断“最后一个窗口”时只统计非浮动窗口：noice/which-key/notify 的浮窗会让 `nvim_list_wins()` 失真
 - `keymaps.lua` 的 `Ctrl-W` 在 `filetype == "snacks_dashboard"` 时必须返回 `<Ignore>`（不能用 `<Nop>`，它不会被 `nvim_replace_termcodes` 转换）；否则首界面按 `Ctrl-W` 会删除 dashboard 缓冲区
 - `Ctrl-W` 必须走缓冲区删除（`Snacks.bufdelete`），不能映射成 `:q`：LazyVim 默认单窗口，`:q` 会触发 `neovide_welcome.lua` 的 QuitPre 钩子，删掉当前缓冲区并显示 dashboard——即使 bufferline 里还有其他文件
+- `switch_source_header.lua` 由 `keymaps.lua` 按需 `require`，不依赖 LSP；Alt+O 在纯终端可能被终端拦截，Neovide 下可靠（菜单栏的 Alt 过滤子类会把 Alt 组合键交给 nvim）

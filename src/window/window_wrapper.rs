@@ -378,11 +378,6 @@ impl WinitWindowWrapper {
     }
 
     #[cfg(target_os = "windows")]
-    pub fn has_hidden_window(&self) -> bool {
-        self.routes.values().any(|route| route.state.hidden_to_tray)
-    }
-
-    #[cfg(target_os = "windows")]
     pub fn all_windows_hidden(&self) -> bool {
         !self.routes.is_empty() && self.routes.values().all(|route| route.state.hidden_to_tray)
     }
