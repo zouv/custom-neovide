@@ -47,7 +47,7 @@ upstream_remote: 'https://github.com/neovide/neovide.git'
 
 | 文件 | 改动类型 | 标记（change-id） | 演进链 | 当前效果（一句话） | 冲突策略 | 状态 |
 | ---- | -------- | ----------------- | ------ | ------------------ | -------- | ---- |
-| CUSTOMIZATIONS/（README.md、architecture.md、registry.md、docs/pitfalls.md、scripts/、src/、patches/、release-notes/） | new-file | 无标记（纯自定义） | — | 自定义开发机制完整目录（规则/账本/代码地图/坑点库/脚本） | keep-ours | active |
+| CUSTOMIZATIONS/（README.md、architecture.md、registry.md、docs/pitfalls.md、nvim/、scripts/、src/、patches/、release-notes/） | new-file | 无标记（纯自定义） | — | 自定义开发机制完整目录（规则/账本/代码地图/坑点库/项目 nvim 配置/脚本） | keep-ours | active |
 | .agents/（skills/neovide-record-change、neovide-merge-upstream、neovide-publish、neovide-release） | new-file | 无标记（纯自定义） | — | AI Agent 项目级 skills（4 个） | keep-ours | active |
 | AGENTS.md、CLAUDE.md、.gitattributes | new-file | 无标记（纯自定义） | — | 会话级规则入口 + 行尾规范化（.bat CRLF / .sh LF） | keep-ours | active |
 | .gitignore | config | CUSTOM-20261024-001、CUSTOM-20261024-003 | CUSTOM-20261024-001→003 | 忽略 AI 工具会话级临时目录 + 本地打包产物 dist/ | merge-manual | active |

@@ -11,14 +11,14 @@ CUSTOMIZATIONS/
 ├── registry.md      # 账本：frontmatter 元数据 + 改动总览（按文件）+ 变更日志（按次）
 ├── docs/
 │   └── pitfalls.md  # 历史坑点沉淀：现象→根因→解法→教训（动手前先扫标题）
-├── nvim/            # 本机 nvim 配置同步副本（不登记 registry）
+├── nvim/            # 项目逻辑的 nvim 侧配置（非个人配置；按项目自定义登记）
 ├── release-notes/   # 各自定义版本的发布说明归档
 ├── src/             # 新增的自定义源码（独立模块，通过入口挂载）
 ├── patches/         # 对上游文件的补丁
 └── scripts/         # init-repo / sync-vendor / list-custom / check-registry 等
 ```
 
-核心约定：**一处规则（README.md）、一处账本（registry.md）、一份代码地图（architecture.md）、一份坑点库（docs/pitfalls.md）**。规则改动只改本文件；改动登记只写 registry.md；代码结构变化同步 architecture.md；踩坑沉淀进 docs/pitfalls.md；自定义代码优先放 src/。本机 nvim 配置（`%LOCALAPPDATA%\nvim\` 及其 `CUSTOMIZATIONS/nvim/` 同步副本）不登记 registry，见「不纳入 registry 的内容」。
+核心约定：**一处规则（README.md）、一处账本（registry.md）、一份代码地图（architecture.md）、一份坑点库（docs/pitfalls.md）**。规则改动只改本文件；改动登记只写 registry.md；代码结构变化同步 architecture.md；踩坑沉淀进 docs/pitfalls.md；自定义代码优先放 src/。本机个人 nvim 配置（`%LOCALAPPDATA%\nvim\`）完全在 CUSTOMIZATIONS 之外，不登记 registry；`CUSTOMIZATIONS/nvim/` 仅保留实现项目定制逻辑的 nvim 侧配置，按正常规则登记，见「不纳入 registry 的内容」。
 
 ## registry.md 的两层结构
 
@@ -32,7 +32,7 @@ CUSTOMIZATIONS/
 ## 必须遵守的铁律
 
 1. **开发前先读 `registry.md` 的改动总览**（不必通读变更日志）：了解相关文件已有什么改动、合并时怎么处理。
-2. **程序逻辑改动后必须登记**：调用 `neovide-record-change` skill（总览按文件合并更新 + 日志按次追加 + check-registry 全绿）；本机 nvim 配置除外（见下节）。
+2. **程序逻辑改动后必须登记**：调用 `neovide-record-change` skill（总览按文件合并更新 + 日志按次追加 + check-registry 全绿）；纯本机个人 nvim 配置除外（见下节；`CUSTOMIZATIONS/nvim/` 中的项目逻辑配置照常登记）。
 3. **变更日志只增不改**；总览条目整体废弃时标 `deprecated` 而非删除。
 4. **禁止手动 git merge/rebase**：跨上游合并必须走 `neovide-merge-upstream` skill；禁止 rebase 改写 custom/main 历史。
 5. **写代码前先读 `architecture.md`**：按 §0.5 任务路由只读相关文件，省上下文；改了代码结构后同步该文件。
@@ -40,12 +40,13 @@ CUSTOMIZATIONS/
 
 ## 不纳入 registry 的内容
 
-以下内容属于用户环境配置，不是对 Neovide 程序逻辑的自定义，修改后无需 change-id，也不登记 `registry.md`：
+只有**本机个人 nvim 配置**不纳入 registry：
 
-- `%LOCALAPPDATA%\nvim\` 下的本机 nvim 配置（`init.lua`、`lua/config/*`、插件配置等）
-- `CUSTOMIZATIONS/nvim/` 下的同步副本（`neovide_menu.lua`、`neovide_welcome.lua`、`keymaps.lua` 等）
+- `%LOCALAPPDATA%\nvim\` 下的个人配置（`init.lua`、`lua/config/keymaps.lua`、`lua/config/options.lua`、插件配置等）
 
-这些文件的用途、依赖与注意事项记录在 `CUSTOMIZATIONS/nvim/README.md`。若改动同时涉及程序逻辑（例如 `lua/init.lua` 的 RPC、Neovide 设置名、菜单命令协议），程序逻辑部分仍按正常规则登记。
+这类修改属于用户环境调整，**不要改动 `CUSTOMIZATIONS/` 中的任何文件**：不登记 `registry.md`、不写 `docs/pitfalls.md`、不更新 `CUSTOMIZATIONS/nvim/` 副本。
+
+`CUSTOMIZATIONS/nvim/` 只保留实现项目定制逻辑的 nvim 侧配置（原生菜单、欢迎页、多行文件栏、系统右键菜单等），其用途与依赖见 `CUSTOMIZATIONS/nvim/README.md`；修改这些文件属于项目自定义，必须按正常规则登记。若同一改动同时涉及程序逻辑与个人配置，只登记程序逻辑部分，个人配置保持在 `%LOCALAPPDATA%\nvim\`。
 
 ## change-id 与代码标记
 

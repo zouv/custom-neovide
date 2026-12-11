@@ -12,8 +12,10 @@ description: '记录自定义改动到 CUSTOMIZATIONS/registry.md。Invoke when 
 - 完成一个自定义功能开发（feature）
 - 完成一个自定义 Bug 修复
 - 对上游源码做了任何非新增文件的修改
-- 修改了 CUSTOMIZATIONS/ 下的自定义模块
+- 修改了 CUSTOMIZATIONS/ 下的项目自定义模块（含 `nvim/` 中实现项目定制逻辑的配置）
 - 用户明确要求"记录这个改动"
+
+**不适用**：`%LOCALAPPDATA%\nvim\` 下的个人 nvim 配置修改（keymaps、options、插件配置等）。这类改动属于用户环境，完全不动 `CUSTOMIZATIONS/`（不登记、不写 pitfalls、不更新副本），详见根 `AGENTS.md`。
 
 ## registry.md 的两层结构（先理解再写）
 
