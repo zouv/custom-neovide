@@ -1,4 +1,18 @@
 @echo off
+rem ------------------------------------------------------------
+rem  Re-exec under UTF-8: if cmd.exe starts on a non-UTF-8 code
+rem  page, its batch parser can drop or truncate UTF-8 lines.
+rem  Switch to 65001 first, then re-run this file in a fresh cmd
+rem  so the whole file is parsed as UTF-8 from the start.
+rem  Everything the outer (old-codepage) pass parses must be ASCII.
+rem ------------------------------------------------------------
+if not defined NEOVIDE_ASSOC_UTF8 (
+  chcp 65001 >nul
+  setlocal
+  set "NEOVIDE_ASSOC_UTF8=1"
+  "%ComSpec%" /d /c ""%~f0""
+  exit /b
+)
 chcp 65001 >nul
 setlocal EnableDelayedExpansion
 
@@ -52,14 +66,23 @@ set "REG_FILE=%TEMP%\neovide-assoc-%RANDOM%.reg"
   echo [HKEY_CURRENT_USER\Software\Classes\Applications\neovide.exe\shell\open\command]
   echo @="\"%EXE%\" --reuse-instance \"%%1\""
 )
-reg import "%REG_FILE%" >nul
-if errorlevel 1 (
+reg import "%REG_FILE%" >nul 2>&1
+set "IMPORT_RC=%errorlevel%"
+del "%REG_FILE%" >nul 2>&1
+if not "%IMPORT_RC%"=="0" (
   echo [错误] 注册失败（reg import）。
-  del "%REG_FILE%" >nul 2>&1
   pause
   exit /b 1
 )
-del "%REG_FILE%" >nul 2>&1
+
+rem 校验注册表实际值：防御「reg import 返回成功但值未写入」的静默失败
+reg query "HKCU\Software\Classes\Applications\neovide.exe\shell\open\command" /ve 2>nul | "%SystemRoot%\System32\find.exe" /i "%EXE%" | "%SystemRoot%\System32\find.exe" /i "--reuse-instance" >nul
+if errorlevel 1 (
+  echo [错误] 注册后校验失败：注册表命令与预期不一致。
+  echo         期望命令包含: "%EXE%" --reuse-instance
+  pause
+  exit /b 1
+)
 
 echo.
 echo   注册成功，当前命令:

@@ -1,4 +1,18 @@
 @echo off
+rem ------------------------------------------------------------
+rem  Re-exec under UTF-8: if cmd.exe starts on a non-UTF-8 code
+rem  page, its batch parser can drop or truncate UTF-8 lines.
+rem  Switch to 65001 first, then re-run this file in a fresh cmd
+rem  so the whole file is parsed as UTF-8 from the start.
+rem  Everything the outer (old-codepage) pass parses must be ASCII.
+rem ------------------------------------------------------------
+if not defined NEOVIDE_BUILD_SETUP_UTF8 (
+  chcp 65001 >nul
+  setlocal
+  set "NEOVIDE_BUILD_SETUP_UTF8=1"
+  "%ComSpec%" /d /c ""%~f0" %*"
+  exit /b
+)
 chcp 65001 >nul
 setlocal
 

@@ -47,7 +47,7 @@ upstream_remote: 'https://github.com/neovide/neovide.git'
 
 | 文件 | 改动类型 | 标记（change-id） | 演进链 | 当前效果（一句话） | 冲突策略 | 状态 |
 | ---- | -------- | ----------------- | ------ | ------------------ | -------- | ---- |
-| CUSTOMIZATIONS/（README.md、architecture.md、registry.md、docs/pitfalls.md、nvim/、scripts/、src/、patches/、release-notes/） | new-file | 无标记（纯自定义） | — | 自定义开发机制完整目录（规则/账本/代码地图/坑点库/项目 nvim 配置/脚本） | keep-ours | active |
+| CUSTOMIZATIONS/（README.md、architecture.md、registry.md、docs/pitfalls.md、nvim/、scripts/、src/、patches/、release-notes/） | new-file | 无标记（纯自定义） | — | 自定义开发机制完整目录（规则/账本/代码地图/坑点库/项目 nvim 配置/脚本）；含中文的 .bat 均带 UTF-8 自举头（自重启到 65001 后再解析全文） | keep-ours | active |
 | .agents/（skills/neovide-record-change、neovide-merge-upstream、neovide-publish、neovide-release） | new-file | 无标记（纯自定义） | — | AI Agent 项目级 skills（4 个） | keep-ours | active |
 | AGENTS.md、CLAUDE.md、.gitattributes | new-file | 无标记（纯自定义） | — | 会话级规则入口 + 行尾规范化（.bat CRLF / .sh LF） | keep-ours | active |
 | .gitignore | config | CUSTOM-20261024-001、CUSTOM-20261024-003 | CUSTOM-20261024-001→003 | 忽略 AI 工具会话级临时目录 + 本地打包产物 dist/ | merge-manual | active |
@@ -76,6 +76,14 @@ upstream_remote: 'https://github.com/neovide/neovide.git'
 ## 变更日志（按次）
 
 > 时间倒序 append-only。格式见 `neovide-record-change` skill。历史条目永不删改。
+
+### 2026-12-12 - CUSTOM-20261212-001
+
+- **功能**：修复文件关联注册脚本在非 UTF-8 控制台下解析错乱（行被吞/伪命令报错），并增加注册结果校验
+- **改动文件**：`CUSTOMIZATIONS/scripts/register-file-assoc.bat`、`CUSTOMIZATIONS/scripts/build-unpacked.bat`、`CUSTOMIZATIONS/scripts/build-setup.bat`
+- **详细说明**：cmd.exe 以非 65001 代码页启动时，读取含中文的 UTF-8 批处理会在代码页切换/缓冲区边界处发生解析漂移：部分行被跳过或从多字节字符中间开始执行。复现（CP936 起始控制台）：`register-file-assoc.bat` 末尾报 `'��则正常启动新实例。' is not recognized`，更隐蔽的是 `reg import` 前的 `echo @=...` 行被吞，生成的 .reg 只剩文件头，`reg import` 仍返回成功，导致「注册成功」但注册表值未写入。三个含中文的 .bat 统一增加 ASCII 自举头：外层只解析 ASCII 行，先 `chcp 65001`，再 `"%ComSpec%" /d /c ""%~f0" %*"` 重新执行自身，子进程从第 1 字节起按 UTF-8 解析全文。同时 `find` 改用 `%SystemRoot%\System32\find.exe` 绝对路径（Git Bash 的 GNU find 会遮蔽），`reg import` 后新增 `reg query` 校验，值不含当前 exe 与 `--reuse-instance` 时报错退出，杜绝静默失败。曾尝试 UTF-8 BOM：起始 CP 为 65001 时可行，但 CP936 下 cmd 不识别 BOM，`@echo off` 失效且仍会漂移，故不采用。
+- **验证方式**：用 `SetConsoleCP(936)` 分配新控制台后 `cmd /d /c` 运行 `dist/win-unpacked/register-file-assoc.bat`（重定向 stdin 回答 Y/N），输出无 `not recognized`、中文完整，注册后校验通过且值正确（幂等）；另在 65001 起始控制台验证 Y/N 两条路径；自举头带 `%*` 的参数透传用最小样例验证（`--skip-build` 正确传入子进程）；`sh CUSTOMIZATIONS/scripts/check-registry.sh` 全绿
+- **基于上游版本**：0.16.2
 
 ### 2026-12-10 - CUSTOM-20261029-001（增强）
 
